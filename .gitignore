@@ -1,0 +1,10 @@
+# per-PC settings (each PC points at its own drive letter)
+config.json
+# generated
+dashboard.html
+__pycache__/
+*.pyc
+.pytest_cache/
+# never commit real logs
+*.csv
+goals.json

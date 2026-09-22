@@ -1,0 +1,13 @@
+[project]
+name = "phdtracker"
+version = "0.4.0"
+description = "Deep-work timer, paper log and weekly goals for Windows (tray app + offline dashboard)"
+requires-python = ">=3.9"
+dependencies = ["keyboard", "pystray", "pillow"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
