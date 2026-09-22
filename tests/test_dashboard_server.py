@@ -48,3 +48,31 @@ def test_server_endpoints(tmp_path):
             assert r.status == 200
     finally:
         srv.shutdown()
+
+
+def test_dashboard_error_is_shown_not_dropped(tmp_path, monkeypatch=None):
+    d = str(tmp_path)
+    real = dashboard.build
+    def boom(*a, **k):
+        raise RuntimeError("simulated failure")
+    dashboard.build = boom
+    srv, port = server.start(server.DashState(d), ports=range(8400, 8410))
+    try:
+        try:
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/")
+            assert False, "expected a 500"
+        except urllib.error.HTTPError as e:
+            page = e.read().decode()
+            assert e.code == 500 and "simulated failure" in page and "phdtracker.log" in page
+    finally:
+        dashboard.build = real
+        srv.shutdown()
+
+
+def test_build_with_only_zero_minute_sessions(tmp_path):
+    # regression: accidental start/stop logged 0.0 minutes → ZeroDivisionError in tag bars
+    import datetime as dt
+    d = str(tmp_path)
+    storage.append_session(d, dt.date.today().isoformat(), "09:00", "09:00", 0, "oops")
+    html = dashboard.build(d)
+    assert "No tagged sessions in the last 30 days yet." in html

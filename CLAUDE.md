@@ -24,6 +24,9 @@ User data is CSV/JSON in a data folder, usually on an external SSD shared betwee
 - The dashboard must work fully offline: no external scripts, fonts or images.
 - The saved `dashboard.html` is view-only; JS actions POST to `/api/...` and show `message` from the JSON reply.
 
+- Under pythonw there is no stderr: uncaught errors go to `phdtracker.log` (see `app._setup_logging`). Don't let exceptions escape request handlers silently.
+- One instance per PC (named mutex in `app._already_running`); the server refuses to share a port on Windows.
+
 ## Testing
 - `pytest` — covers stats, storage/merge, dashboard build and the HTTP API; runs on any OS.
 - `python -m phdtracker.server <data_dir>` serves the dashboard without the tray app, for UI work.

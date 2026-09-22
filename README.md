@@ -48,6 +48,11 @@ python -m phdtracker.server path\to\data    # dashboard only, no tray/hotkey
 ```
 See `CLAUDE.md` for the architecture.
 
+## Troubleshooting
+- **Dashboard shows an error page, or nothing happens:** errors are written to `phdtracker.log` next to `phd_tracker.py`, and dashboard errors also appear in the browser.
+- **To see errors live**, quit from the tray and start it from a terminal with `python phd_tracker.py` (not `pythonw`).
+- **"Already running":** only one copy can run at a time. Look for the tray icon (click ^ in the taskbar), or end `pythonw.exe` in Task Manager.
+
 ## Notes
 - The `keyboard` library may need the same privilege level as the apps you type in; if the hotkey doesn't fire in some windows, run it as administrator.
 - Quit via tray → Quit. A running session is saved automatically.

@@ -6,14 +6,34 @@ which is handy for working on the dashboard without the tray app:
     python -m phdtracker.server path/to/data_folder
 """
 import json
+import logging
+import os
 import threading
+import traceback
+from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import dashboard, storage
 
+log = logging.getLogger("phdtracker.server")
+
 PORTS = range(8377, 8388)
 BAD_INPUT = "Not saved. Dates must be YYYY-MM-DD and numbers must be valid."
 GONE = "That entry no longer exists. Reload the page and try again."
+ERROR_PAGE = """<!doctype html><meta charset="utf-8"><title>PhD Tracker error</title>
+<body style="background:#0e1b2e;color:#c9d7ea;font:15px/1.5 'Segoe UI',system-ui,sans-serif;padding:36px">
+<h1 style="color:#fff;font-size:22px">The dashboard couldn't be built</h1>
+<p>Copy the text below when reporting the problem. It's also saved in <code>phdtracker.log</code>
+next to <code>phd_tracker.py</code>.</p>
+<pre style="background:#142640;border:1px solid #24405f;border-radius:8px;padding:16px;
+white-space:pre-wrap;font:13px Consolas,monospace">{tb}</pre></body>"""
+
+
+class _Server(ThreadingHTTPServer):
+    daemon_threads = True
+    # On Windows SO_REUSEADDR lets a second process bind a port that's already in use,
+    # so two running copies would silently share 8377. Refuse, and move to the next port.
+    allow_reuse_address = os.name != "nt"
 
 
 class DashState:
@@ -35,8 +55,14 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(404); self.send_header("Content-Length", "0"); self.end_headers()
             return
         st = self.state
-        body = dashboard.build(st.data_dir, st.temporary, st.home_dir).encode("utf-8")
-        self.send_response(200)
+        try:
+            body, code = dashboard.build(st.data_dir, st.temporary, st.home_dir), 200
+        except Exception:
+            # Under pythonw there's no console, so show the error in the browser and log it.
+            log.exception("Building the dashboard failed")
+            body, code = ERROR_PAGE.format(tb=escape(traceback.format_exc())), 500
+        body = body.encode("utf-8")
+        self.send_response(code)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -51,6 +77,9 @@ class Handler(BaseHTTPRequestHandler):
         except OSError as e:
             code, body = 500, {"message": f"Couldn't write to the data folder "
                                           f"({e.strerror or e}). Is the drive connected?"}
+        except Exception as e:
+            log.exception("POST %s failed", self.path)
+            code, body = 500, {"message": f"Unexpected error: {e!r}. Details are in phdtracker.log."}
         data = json.dumps(body).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
@@ -107,7 +136,7 @@ def start(state, ports=PORTS, background=True):
     Handler.state = state
     for port in ports:
         try:
-            srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+            srv = _Server(("127.0.0.1", port), Handler)
         except OSError:
             continue
         if background:

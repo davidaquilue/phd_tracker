@@ -10,6 +10,7 @@ Data folder model (see config.py):
               (at startup or while running), the app offers to switch back and merge.
 """
 import datetime as dt
+import logging
 import os
 import queue
 import sys
@@ -34,6 +35,7 @@ from . import config, dashboard, server, storage
 from .stats import fmt_h, plural, week_status
 
 HOTKEY = "ctrl+space"
+MIN_SESSION_MINUTES = 1      # shorter sessions (e.g. an accidental double-press) aren't logged
 HOME_CHECK_SECONDS = 30      # how often to look for the main folder while on a temp folder
 
 # Popup palette (matches assets/dashboard.css)
@@ -285,6 +287,9 @@ class App:
         self.start_time = None
         self.icon.icon = self._img(False)
         self.icon.title = self._idle_title()
+        if mins < MIN_SESSION_MINUTES:
+            self.icon.notify("Session under a minute, so it wasn't logged.", "PhD Tracker")
+            return
         tag = self._ask_tag(mins)
         if not self._save("this session", lambda d: storage.append_session(
                 d, start.date().isoformat(), start.strftime("%H:%M"), end.strftime("%H:%M"), mins, tag)):
@@ -496,5 +501,38 @@ class App:
         self.root.destroy()
 
 
+log = logging.getLogger("phdtracker")
+
+
+def _setup_logging():
+    """pythonw has no console: send every uncaught error to phdtracker.log instead."""
+    h = logging.FileHandler(config.LOG_PATH, encoding="utf-8")
+    h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    root = logging.getLogger()
+    root.addHandler(h)
+    root.setLevel(logging.INFO)
+    sys.excepthook = lambda *e: log.error("Uncaught error", exc_info=e)
+    threading.excepthook = lambda a: log.error("Error in thread %s", a.thread.name,
+                                               exc_info=(a.exc_type, a.exc_value, a.exc_traceback))
+    tk.Tk.report_callback_exception = lambda self, *e: log.error("Error in UI callback", exc_info=e)
+
+
+def _already_running():
+    """Windows named mutex: True if another PhD Tracker is already running."""
+    if os.name != "nt":
+        return False
+    import ctypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    main._mutex = k32.CreateMutexW(None, False, "PhDTracker.SingleInstance")   # held until exit
+    return ctypes.get_last_error() == 183                                    # ERROR_ALREADY_EXISTS
+
+
 def main():
+    _setup_logging()
+    if _already_running():
+        tk.Tk().withdraw()
+        messagebox.showinfo("PhD Tracker", "PhD Tracker is already running. Look for its icon "
+                                           "in the system tray (you may need to click ^).")
+        return
+    log.info("Starting")
     App()

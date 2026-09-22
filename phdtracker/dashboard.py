@@ -154,8 +154,8 @@ def build(data_dir, temporary=False, home_dir=None, write_snapshot=True):
     for s in sessions:
         if s["date"] >= cutoff:
             tmin[s["tag"]] = tmin.get(s["tag"], 0) + s["minutes"]
-    top = sorted(tmin.items(), key=lambda x: -x[1])[:6]
-    tmax = top[0][1] if top else 1
+    top = sorted(((t, v) for t, v in tmin.items() if v > 0), key=lambda x: -x[1])[:6]
+    tmax = top[0][1] if top else 1          # > 0 guaranteed: zero-minute tags are filtered out
     tag_rows = "".join(
         f'<div class="trow"><span class="tname">{esc(t)}</span>'
         f'<span class="tbar"><i style="width:{v/tmax*100:.0f}%"></i></span>'

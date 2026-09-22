@@ -8,3 +8,4 @@ __pycache__/
 # never commit real logs
 *.csv
 goals.json
+*.log
